@@ -1,0 +1,59 @@
+package app.marginalia
+
+import app.marginalia.net.Inbox
+import java.io.IOException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InboxTest {
+    private val address = "https://script.google.com/macros/s/AKfycbx123/exec?key=abc123"
+
+    @Test
+    fun findsAddressInSharedText() {
+        assertEquals(address, Inbox.addressFrom("Miscellany inbox setup $address"))
+        // Other parameters (an add link, say) are dropped; only the key is kept.
+        assertEquals(address, Inbox.addressFrom("$address&action=add&url=https%3A%2F%2Fexample.com"))
+        assertEquals(
+            "https://script.google.com/a/macros/example.org/s/X/exec?key=k",
+            Inbox.addressFrom("https://script.google.com/a/macros/example.org/s/X/exec?key=k"),
+        )
+    }
+
+    @Test
+    fun ignoresOtherLinks() {
+        assertNull(Inbox.addressFrom("https://example.com/article?key=abc"))
+        assertNull(Inbox.addressFrom("https://script.google.com/macros/s/AKfycbx123/exec"))
+        assertNull(Inbox.addressFrom("https://script.google.com/macros/s/AKfycbx123/dev?key=abc"))
+        assertNull(Inbox.addressFrom("http://script.google.com/macros/s/AKfycbx123/exec?key=abc"))
+        assertNull(Inbox.addressFrom("no link here"))
+    }
+
+    @Test
+    fun buildsActionUrls() {
+        assertEquals("$address&action=list", Inbox.listUrl(address))
+        assertEquals("$address&action=ack&ids=1-2%2C3-4", Inbox.ackUrl(address, listOf("1-2", "3-4")))
+    }
+
+    @Test
+    fun parsesReply() {
+        val reply = "miscellany-inbox 1\n1732700000000-42\thttps://example.com/a?x=1&y=2\n\n1732700000001-7\thttps://example.org/b\n"
+        val items = Inbox.parse(reply)
+        assertEquals(2, items.size)
+        assertEquals(Inbox.Item("1732700000000-42", "https://example.com/a?x=1&y=2"), items[0])
+        assertEquals("https://example.org/b", items[1].url)
+        assertTrue(Inbox.parse("miscellany-inbox 1\n").isEmpty())
+        assertTrue(Inbox.parse("miscellany-inbox 1\nok removed 2\n").isEmpty())
+    }
+
+    @Test
+    fun rejectsOtherReplies() {
+        assertThrows(IOException::class.java) { Inbox.parse("<!doctype html><html>Sign in</html>") }
+        val e = assertThrows(IOException::class.java) {
+            Inbox.parse("miscellany-inbox 1\nerror the key in this inbox address is wrong\n")
+        }
+        assertEquals("The inbox says: the key in this inbox address is wrong.", e.message)
+    }
+}

@@ -1,0 +1,20 @@
+# Gradle / Kotlin build output
+.gradle/
+.kotlin/
+build/
+app/build/
+
+# Machine-specific
+local.properties
+.claude/
+tools/auto-push.ps1
+
+# IDE
+.idea/
+*.iml
+
+# Signing keys and APKs
+*.keystore
+*.jks
+*.apk
+*.aab

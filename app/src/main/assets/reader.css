@@ -1,0 +1,73 @@
+:root {
+  --fs: 18px;
+  --bg: #fbfaf7;
+  --fg: #1d1b18;
+  --muted: #6b665e;
+  --rule: #e4e0d8;
+  --link: #2a5db0;
+  --code-bg: #f0ede6;
+  --hl-yellow: rgba(255, 212, 0, 0.45);
+  --hl-green: rgba(80, 200, 120, 0.40);
+  --hl-blue: rgba(80, 160, 255, 0.38);
+  --hl-pink: rgba(255, 105, 180, 0.36);
+}
+body.dark {
+  --bg: #161514;
+  --fg: #e8e4dc;
+  --muted: #9a948a;
+  --rule: #34312d;
+  --link: #8ab4f8;
+  --code-bg: #24221f;
+  --hl-yellow: rgba(255, 212, 0, 0.32);
+  --hl-green: rgba(80, 200, 120, 0.32);
+  --hl-blue: rgba(80, 160, 255, 0.32);
+  --hl-pink: rgba(255, 105, 180, 0.30);
+}
+html, body { background: var(--bg); color: var(--fg); }
+body {
+  margin: 0;
+  padding: 16px 20px 160px;
+  font-family: Georgia, "Noto Serif", "Droid Serif", serif;
+  font-size: var(--fs);
+  line-height: 1.65;
+  overflow-wrap: break-word;
+  -webkit-text-size-adjust: 100%;
+}
+#root { max-width: 42em; margin: 0 auto; }
+header { margin-bottom: 1.6em; padding-bottom: 1em; border-bottom: 1px solid var(--rule); }
+h1.title {
+  font-family: system-ui, -apple-system, Roboto, sans-serif;
+  font-size: 1.55em;
+  line-height: 1.25;
+  margin: 0.3em 0 0.4em;
+}
+.meta { color: var(--muted); font: 0.78em/1.4 system-ui, Roboto, sans-serif; }
+article h1, article h2, article h3, article h4 {
+  font-family: system-ui, Roboto, sans-serif;
+  line-height: 1.3;
+  margin: 1.6em 0 0.6em;
+}
+article h1 { font-size: 1.35em; }
+article h2 { font-size: 1.25em; }
+article h3 { font-size: 1.1em; }
+p { margin: 0 0 1em; }
+a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+img, video, picture, svg { max-width: 100%; height: auto; }
+figure { margin: 1.4em 0; }
+figcaption { color: var(--muted); font-size: 0.8em; margin-top: 0.4em; }
+blockquote { margin: 1.2em 0; padding: 0 0 0 1em; border-left: 3px solid var(--rule); color: var(--muted); }
+pre, code { font-family: "Roboto Mono", monospace; font-size: 0.85em; background: var(--code-bg); border-radius: 4px; }
+code { padding: 0.1em 0.3em; }
+pre { padding: 0.8em; overflow-x: auto; }
+pre code { padding: 0; background: none; }
+table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.85em; }
+td, th { border: 1px solid var(--rule); padding: 0.3em 0.5em; }
+hr { border: none; border-top: 1px solid var(--rule); margin: 2em 0; }
+
+mark.hl { color: inherit; border-radius: 2px; padding: 0.05em 0; }
+mark.hl-yellow { background: var(--hl-yellow); }
+mark.hl-green { background: var(--hl-green); }
+mark.hl-blue { background: var(--hl-blue); }
+mark.hl-pink { background: var(--hl-pink); }
+mark.has-note { border-bottom: 2px dotted var(--fg); }
+mark.flash { outline: 2px solid var(--link); }

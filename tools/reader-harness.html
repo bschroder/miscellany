@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reader harness</title>
+<link rel="stylesheet" href="../app/src/main/assets/reader.css">
+<script>
+  // Stand-in for the Android bridge so reader.js can run in a normal browser.
+  window.calls = [];
+  window.Android = {
+    ready: function () { calls.push(['ready']); },
+    progress: function (v) { calls.push(['progress', v]); },
+    highlightTapped: function (id) { calls.push(['tap', id]); }
+  };
+</script>
+</head>
+<body class="light">
+<div id="root">
+  <header><h1 class="title">Test article</h1><div class="meta">Example · Jane</div></header>
+  <article>
+    <p id="p1">The quick brown fox jumps over the <em>lazy</em> dog. Repeat phrase here.</p>
+    <p id="p2">Second paragraph with a <a href="https://example.com">link inside</a> and more words.</p>
+    <p id="p3">Another Repeat phrase here, near the end of the article text.</p>
+    <ul><li id="li1">List item one</li><li>List item two</li></ul>
+  </article>
+</div>
+<script src="../app/src/main/assets/reader.js"></script>
+</body></html>

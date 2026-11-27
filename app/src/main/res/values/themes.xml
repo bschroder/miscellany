@@ -1,0 +1,8 @@
+<resources>
+    <color name="paper">#FFFBFAF7</color>
+    <color name="ink">#FF161514</color>
+    <color name="icon_bg">#FF2F4A45</color>
+    <style name="Theme.Marginalia" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+</resources>
