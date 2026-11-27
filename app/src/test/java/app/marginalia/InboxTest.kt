@@ -32,6 +32,14 @@ class InboxTest {
     }
 
     @Test
+    fun explainsWrongScriptLinks() {
+        assertTrue(Inbox.scriptLinkProblem("https://script.google.com/macros/s/X/dev")!!.contains("/dev"))
+        assertTrue(Inbox.scriptLinkProblem("https://script.google.com/macros/s/X/exec")!!.contains("no key"))
+        assertTrue(Inbox.scriptLinkProblem("https://script.google.com/home/projects/X/edit")!!.contains("editor"))
+        assertNull(Inbox.scriptLinkProblem("https://example.com/article"))
+    }
+
+    @Test
     fun buildsActionUrls() {
         assertEquals("$address&action=list", Inbox.listUrl(address))
         assertEquals("$address&action=ack&ids=1-2%2C3-4", Inbox.ackUrl(address, listOf("1-2", "3-4")))

@@ -21,6 +21,26 @@ object Inbox {
         return url.newBuilder().query(null).fragment(null).addQueryParameter("key", key).build().toString()
     }
 
+    /**
+     * For a script.google.com link that isn't an inbox address, what's wrong with it (to show instead of saving a
+     * Google sign-in page as an article). Null for any other link.
+     */
+    fun scriptLinkProblem(link: String): String? {
+        val url = link.toHttpUrlOrNull() ?: return null
+        if (url.host != "script.google.com") return null
+        val path = url.encodedPath
+        return when {
+            path.endsWith("/dev") ->
+                "That's the script's test address (ending in /dev), which needs a Google sign-in. Use the Web app " +
+                    "address from Deploy > Manage deployments (it ends in /exec), opened with its ?key=…"
+            path.endsWith("/exec") ->
+                "That inbox address has no key. Open the setup page (the address ending in ?key=…) and share that."
+            else ->
+                "That's the Apps Script editor, not the inbox. Open the inbox setup page (the address ending in " +
+                    "/exec?key=…) and share that."
+        }
+    }
+
     fun listUrl(address: String): String = withAction(address, "list", null)
 
     fun ackUrl(address: String, ids: List<String>): String = withAction(address, "ack", ids.joinToString(","))

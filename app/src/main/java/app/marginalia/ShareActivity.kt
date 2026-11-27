@@ -30,11 +30,13 @@ class ShareActivity : Activity() {
         } else {
             val url = sharedLink ?: Urls.findIn(intent?.dataString.orEmpty())
             val inbox = url?.let { Inbox.addressFrom(it) }
+            val scriptProblem = if (inbox == null && url != null) Inbox.scriptLinkProblem(url) else null
             if (inbox != null) {
                 // The desktop inbox's own address: connect to it instead of saving it as an article.
-                App.instance.prefs.inboxAddress = inbox
-                toast("Desktop inbox connected")
-                App.instance.checkInboxSoon()
+                connectInbox(inbox)
+            } else if (scriptProblem != null) {
+                // A Google Apps Script link that isn't the inbox address: saving it would only store a sign-in page.
+                Toast.makeText(applicationContext, scriptProblem, Toast.LENGTH_LONG).show()
             } else if (url == null) {
                 toast("No link found to save")
             } else {
@@ -43,6 +45,25 @@ class ShareActivity : Activity() {
             }
         }
         finish()
+    }
+
+    /** Saves the inbox address, then checks it straight away so a wrong deployment setting shows up now. */
+    private fun connectInbox(address: String) {
+        val app = App.instance
+        app.prefs.inboxAddress = address
+        toast("Connecting to the desktop inbox…")
+        app.appScope.launch {
+            val msg = try {
+                when (val n = app.repo.checkInbox() ?: 0) {
+                    0 -> "Desktop inbox connected. No links waiting."
+                    1 -> "Desktop inbox connected. 1 link saved."
+                    else -> "Desktop inbox connected. $n links saved."
+                }
+            } catch (e: Exception) {
+                "Inbox address saved, but the inbox couldn't be reached: ${e.message}"
+            }
+            withContext(Dispatchers.Main) { Toast.makeText(app, msg, Toast.LENGTH_LONG).show() }
+        }
     }
 
     private fun saveFile(uri: Uri) {
