@@ -33,12 +33,18 @@ function doGet(e) {
     }
     return setupPage_(key);
   }
-  if (p.key !== key) {
+  var given = String(p.key || '').replace(/[\s"']/g, '');
+  if (given !== key) {
     if (p.action === 'list' || p.action === 'ack') return text_(HEADER + '\nerror the key in this inbox address is wrong\n');
+    var why = given
+      ? 'The key in this address (' + given.length + ' characters, starting "' + esc_(given.slice(0, 4)) +
+        '") doesn\'t match this inbox\'s key (' + key.length + ' characters). Check that you copied the KEY ' +
+        'value from the same Apps Script project this web app belongs to.'
+      : 'This address has no key in it.';
     return page_('Miscellany inbox',
-      '<h1>Miscellany inbox</h1><p>This inbox is already set up. Open it with the full address that ends in ' +
-      '<code>?key=...</code>. To get it: in the Apps Script editor, pick <b>showSetupLink</b> in the function ' +
-      'menu next to Run, click Run, and open the link it prints in the Execution log.</p>');
+      '<h1>Miscellany inbox</h1><p>' + why + '</p><p>The easiest way to get the right address: in the Apps ' +
+      'Script editor, pick <b>showSetupLink</b> in the function menu next to Run, click Run, and open the link ' +
+      'it prints in the Execution log.</p>');
   }
   switch (p.action) {
     case 'add': return add_(p.url, p.title);
