@@ -89,7 +89,7 @@ object Extractor {
             siteName = siteName ?: Urls.host(url),
             html = clean,
             text = text,
-            imageUrl = image,
+            imageUrl = image ?: Images.firstIn(clean, url),
             published = published,
             excerpt = (parsed.excerpt?.trim()?.takeIf { it.isNotEmpty() } ?: text).take(300),
             paywalled = Paywall.detect(doc, text),
@@ -99,6 +99,18 @@ object Extractor {
     private fun noText(doc: Document): String =
         if (Paywall.detect(doc, "")) "Couldn't find the article text. The page looks subscriber-only (paywall)."
         else "Couldn't find the article text on this page."
+}
+
+/** Picks a preview picture out of article HTML when the page names none. */
+object Images {
+    /** The first real picture in [html]: skips data: URIs and tiny images such as tracking pixels and icons. */
+    fun firstIn(html: String?, baseUri: String): String? {
+        if (html.isNullOrBlank()) return null
+        return Jsoup.parseBodyFragment(html, baseUri).select("img[src]").firstNotNullOfOrNull { img ->
+            val small = listOf("width", "height").any { (img.attr(it).toIntOrNull() ?: Int.MAX_VALUE) < 80 }
+            img.absUrl("src").takeIf { !small && (it.startsWith("https://") || it.startsWith("http://")) }
+        }
+    }
 }
 
 /** Strips scripts, styles, iframes and event handlers; keeps readable markup and images. */

@@ -81,10 +81,12 @@ data class ArticleSummary(
     val exportedAt: Long?,
     val scrollProgress: Float,
     val wordCount: Int,
+    /** Preview picture shown beside the title in lists. */
+    val imageUrl: String?,
 )
 
 const val SUMMARY_COLS =
-    "id, url, feedId, title, author, siteName, summary, publishedAt, addedAt, stateAt, state, isRead, exportedAt, scrollProgress, wordCount"
+    "id, url, feedId, title, author, siteName, summary, publishedAt, addedAt, stateAt, state, isRead, exportedAt, scrollProgress, wordCount, imageUrl"
 
 /** Average adult silent reading speed for non-fiction, in words per minute. */
 const val WORDS_PER_MINUTE = 230

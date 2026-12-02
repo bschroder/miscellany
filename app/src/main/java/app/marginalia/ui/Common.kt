@@ -10,10 +10,13 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -35,6 +38,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import app.marginalia.data.ArticleSummary
 import app.marginalia.data.readingTime
 import app.marginalia.net.Urls
+import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 val HIGHLIGHT_COLORS = listOf(
@@ -100,7 +106,14 @@ fun ArticleRow(
                 )
             },
             supportingContent = a.summary?.let { s -> { Text(s, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
-            trailingContent = trailing,
+            trailingContent = if (a.imageUrl == null && trailing == null) null else {
+                {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        a.imageUrl?.let { Thumbnail(it) }
+                        trailing?.invoke()
+                    }
+                }
+            },
         )
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             actions.forEach { act ->
@@ -109,6 +122,20 @@ fun ArticleRow(
         }
     }
     HorizontalDivider()
+}
+
+/** The article's preview picture, cropped to a square; leaves no gap when it can't be loaded. */
+@Composable
+private fun Thumbnail(url: String) {
+    var failed by remember(url) { mutableStateOf(false) }
+    if (failed) return
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        onError = { failed = true },
+        modifier = Modifier.size(80.dp).clip(RoundedCornerShape(4.dp)),
+    )
 }
 
 @Composable

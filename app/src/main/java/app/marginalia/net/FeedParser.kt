@@ -97,15 +97,16 @@ object FeedParser {
                 "media:group" -> c.children().forEach { imageFrom(it) }
             }
         }
+        val link = linkOf(item)
         return ParsedItem(
             title = title,
-            link = linkOf(item),
+            link = link,
             guid = guid,
             published = published ?: updated,
             summaryHtml = summary?.trim()?.ifBlank { null },
             contentHtml = content?.trim()?.ifBlank { null },
             author = author,
-            imageUrl = image,
+            imageUrl = image ?: Images.firstIn(content ?: summary, link.orEmpty()),
         )
     }
 

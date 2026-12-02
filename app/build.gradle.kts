@@ -88,6 +88,8 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.17.2")
+    // Preview pictures in article lists (cached on disk, so they show offline).
+    implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("net.dankito.readability4j:readability4j:1.0.8")
     // Text from PDF files.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
