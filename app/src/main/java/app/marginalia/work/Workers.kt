@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.marginalia.App
+import app.marginalia.export.Exporter
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -23,6 +24,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
             throw e
         } catch (ignored: Exception) {
         }
+        Exporter.sendQueued()
         App.instance.repo.refreshAll()
         return Result.success()
     }

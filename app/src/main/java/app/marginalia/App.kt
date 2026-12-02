@@ -7,6 +7,7 @@ import androidx.room.Room
 import app.marginalia.data.AppDatabase
 import app.marginalia.data.Prefs
 import app.marginalia.data.Repository
+import app.marginalia.export.Exporter
 import app.marginalia.work.RefreshWorker
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,11 @@ class App : Application() {
             }
             if (saved > 0) {
                 val msg = if (saved == 1) "1 link from your desktop saved" else "$saved links from your desktop saved"
+                withContext(Dispatchers.Main) { Toast.makeText(this@App, msg, Toast.LENGTH_SHORT).show() }
+            }
+            val sent = Exporter.sendQueued()
+            if (sent > 0) {
+                val msg = if (sent == 1) "1 waiting note sent to Google Drive" else "$sent waiting notes sent to Google Drive"
                 withContext(Dispatchers.Main) { Toast.makeText(this@App, msg, Toast.LENGTH_SHORT).show() }
             }
         }

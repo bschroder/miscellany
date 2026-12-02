@@ -39,8 +39,11 @@ import androidx.compose.ui.unit.dp
 import app.marginalia.App
 import app.marginalia.export.Exporter
 import app.marginalia.net.Inbox
+import app.marginalia.net.Net
 import app.marginalia.work.RefreshWorker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +63,9 @@ fun SettingsScreen(onBack: () -> Unit) {
     var inbox by remember { mutableStateOf(prefs.inboxAddress.orEmpty()) }
     var checkingInbox by remember { mutableStateOf(false) }
     var inboxResult by remember { mutableStateOf<String?>(null) }
+    var toDrive by remember { mutableStateOf(prefs.exportToDrive) }
+    var checkingDrive by remember { mutableStateOf(false) }
+    var driveResult by remember { mutableStateOf<String?>(null) }
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -82,27 +88,79 @@ fun SettingsScreen(onBack: () -> Unit) {
         ) {
             Text("Obsidian export", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Each finished article becomes one Markdown note (title, source, tags, your notes, highlights, and optionally the full text). " +
-                    "Pick a folder on this phone. To get the notes into your vault on the PC, sync that folder (for example with Syncthing or " +
-                    "FolderSync), or use \"Share note as Markdown\" in the reader to send a note to Google Drive.",
+                "Each finished article becomes one Markdown note (title, source, tags, your notes, highlights, and optionally the full text).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text("Folder: ${folder ?: "not chosen yet"}", style = MaterialTheme.typography.bodyLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { pickFolder.launch(null) }) { Text(if (folder == null) "Choose folder" else "Change folder") }
-                OutlinedButton(
-                    enabled = folder != null && !exportingAll,
+            SwitchRow("Send notes to Google Drive", toDrive) {
+                toDrive = it
+                prefs.exportToDrive = it
+                driveResult = null
+            }
+            if (toDrive) {
+                Text(
+                    "Notes go through the desktop inbox (below) into the Drive folder set in the inbox script, for example a " +
+                        "folder of your vault that Drive for desktop syncs. Your PC doesn't need to be on. Without a connection, " +
+                        "notes wait and are sent the next time the app opens or refreshes. Setup: \"Obsidian notes via Google " +
+                        "Drive\" in the app's README.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    enabled = !checkingDrive,
                     onClick = {
-                        exportingAll = true
+                        val address = prefs.inboxAddress
+                        if (address == null) {
+                            driveResult = "Set up the desktop inbox first (below)."
+                            return@Button
+                        }
+                        checkingDrive = true
+                        driveResult = null
                         scope.launch {
-                            val (ok, total) = Exporter.exportPending(ctx)
-                            exportingAll = false
-                            ctx.toast(if (total == 0) "Everything in the Archive is already exported" else "Exported $ok of $total")
+                            driveResult = try {
+                                val name = withContext(Dispatchers.IO) {
+                                    Inbox.parseFolder(String(Net.get(Inbox.folderUrl(address), "text/plain").bytes, Charsets.UTF_8))
+                                }
+                                val sent = Exporter.sendQueued()
+                                "Notes go to the Drive folder \"$name\"." +
+                                    if (sent > 0) " Sent $sent waiting ${if (sent == 1) "note" else "notes"}." else ""
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                "Couldn't check: ${e.message}"
+                            }
+                            checkingDrive = false
                         }
                     },
-                ) { Text(if (exportingAll) "Exporting…" else "Export unexported archive") }
+                ) { Text(if (checkingDrive) "Checking…" else "Check Drive folder") }
+                driveResult?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            } else {
+                Text(
+                    "Notes are written to a folder on this phone. To get them into your vault on the PC, sync that folder (for " +
+                        "example with Syncthing or FolderSync), or turn on \"Send notes to Google Drive\".",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text("Folder: ${folder ?: "not chosen yet"}", style = MaterialTheme.typography.bodyLarge)
+                Button(onClick = { pickFolder.launch(null) }) { Text(if (folder == null) "Choose folder" else "Change folder") }
             }
+            OutlinedButton(
+                enabled = !exportingAll && (if (toDrive) prefs.inboxAddress != null else folder != null),
+                onClick = {
+                    exportingAll = true
+                    scope.launch {
+                        val r = Exporter.exportPending(ctx)
+                        exportingAll = false
+                        ctx.toast(
+                            when {
+                                r.total == 0 -> "Everything in the Archive is already exported"
+                                r.queued > 0 -> "Exported ${r.exported} of ${r.total}. No connection: ${r.queued} will be sent later."
+                                else -> "Exported ${r.exported} of ${r.total}"
+                            }
+                        )
+                    }
+                },
+            ) { Text(if (exportingAll) "Exporting…" else "Export unexported archive") }
             SwitchRow("Include the full article text", fullText) { fullText = it; prefs.includeFullText = it }
             SwitchRow("Archive articles when you finish them", archiveOnFinish) { archiveOnFinish = it; prefs.archiveOnFinish = it }
             OutlinedTextField(

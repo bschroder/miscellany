@@ -124,6 +124,7 @@ fun ReaderScreen(id: Long, onBack: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     var textSize by remember { mutableIntStateOf(prefs.textSize) }
     var exporting by remember { mutableStateOf(false) }
+    var exportDialog by remember { mutableStateOf<ExportDialog?>(null) }
     var pendingArchive by remember { mutableStateOf<Boolean?>(null) }
     var linkDialog by remember { mutableStateOf(false) }
 
@@ -152,20 +153,23 @@ fun ReaderScreen(id: Long, onBack: () -> Unit) {
     }
 
     suspend fun exportNow(archive: Boolean) {
+        val toDrive = prefs.exportToDrive
         exporting = true
-        val result = Exporter.exportToFolder(ctx, id)
+        if (toDrive) exportDialog = ExportDialog.Sending // a phone folder is written too fast to need it
+        val result = Exporter.export(ctx, id)
         exporting = false
         val name = result.getOrElse {
-            ctx.toast("Export failed: ${it.message}")
+            exportDialog = if (it is Exporter.QueuedException) {
+                // Queued: it goes to Drive by itself later, so finishing the article can go ahead.
+                if (archive) repo.setState(id, STATE_ARCHIVED)
+                ExportDialog.Queued(archive)
+            } else {
+                ExportDialog.Failed(it.message ?: "Something went wrong.", archive)
+            }
             return
         }
-        if (archive) {
-            repo.setState(id, STATE_ARCHIVED)
-            ctx.toast("Exported \"$name\" and archived")
-            onBack()
-        } else {
-            ctx.toast("Exported \"$name\"")
-        }
+        if (archive) repo.setState(id, STATE_ARCHIVED)
+        exportDialog = ExportDialog.Done(name, toDrive, archive)
     }
 
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -179,7 +183,9 @@ fun ReaderScreen(id: Long, onBack: () -> Unit) {
 
     fun export(archive: Boolean) {
         if (exporting) return
-        if (prefs.exportTreeUri == null) {
+        if (prefs.exportToDrive && prefs.inboxAddress == null) {
+            ctx.toast("Notes go to Google Drive through the desktop inbox. Set it up in Settings first.")
+        } else if (!Exporter.ready()) {
             pendingArchive = archive
             ctx.toast("Choose the folder your Obsidian notes should go to")
             pickFolder.launch(null)
@@ -481,6 +487,78 @@ fun ReaderScreen(id: Long, onBack: () -> Unit) {
                 onBack()
             },
             onDismiss = { confirmDelete = false },
+        )
+    }
+
+    exportDialog?.let { d ->
+        ExportResultDialog(
+            d,
+            onClose = {
+                exportDialog = null
+                // A finished article was archived: leave the reader once you've seen the result.
+                if ((d is ExportDialog.Done && d.archived) || (d is ExportDialog.Queued && d.archived)) onBack()
+            },
+            onRetry = { archive -> exportDialog = null; export(archive) },
+        )
+    }
+}
+
+/** What the export dialog shows: sending, then the outcome. */
+private sealed class ExportDialog {
+    data object Sending : ExportDialog()
+    data class Done(val name: String, val toDrive: Boolean, val archived: Boolean) : ExportDialog()
+    data class Queued(val archived: Boolean) : ExportDialog()
+    data class Failed(val message: String, val archive: Boolean) : ExportDialog()
+}
+
+@Composable
+private fun ExportResultDialog(d: ExportDialog, onClose: () -> Unit, onRetry: (archive: Boolean) -> Unit) {
+    val archivedNote = " The article is now in your Archive."
+    when (d) {
+        ExportDialog.Sending -> AlertDialog(
+            onDismissRequest = {}, // wait for the answer
+            confirmButton = {},
+            title = { Text("Sending to Google Drive") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.width(16.dp))
+                    Text("Saving the note to your notes folder…")
+                }
+            },
+        )
+        is ExportDialog.Done -> AlertDialog(
+            onDismissRequest = onClose,
+            confirmButton = { TextButton(onClick = onClose) { Text("OK") } },
+            icon = { Icon(Icons.Filled.Done, null) },
+            title = { Text(if (d.toDrive) "Saved to Google Drive" else "Exported") },
+            text = {
+                Text(
+                    if (d.toDrive) {
+                        "\"${d.name}\" is in your Drive notes folder. It appears in your vault once Drive for desktop syncs."
+                    } else {
+                        "\"${d.name}\" is in your export folder."
+                    } + if (d.archived) archivedNote else ""
+                )
+            },
+        )
+        is ExportDialog.Queued -> AlertDialog(
+            onDismissRequest = onClose,
+            confirmButton = { TextButton(onClick = onClose) { Text("OK") } },
+            title = { Text("Not sent yet") },
+            text = {
+                Text(
+                    "There's no connection right now. The note will be sent to Google Drive automatically when you're " +
+                        "online." + if (d.archived) archivedNote else ""
+                )
+            },
+        )
+        is ExportDialog.Failed -> AlertDialog(
+            onDismissRequest = onClose,
+            confirmButton = { TextButton(onClick = { onRetry(d.archive) }) { Text("Try again") } },
+            dismissButton = { TextButton(onClick = onClose) { Text("Close") } },
+            title = { Text("Export failed") },
+            text = { Text(d.message) },
         )
     }
 }

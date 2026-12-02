@@ -27,9 +27,10 @@ on the phone apart from the optional desktop inbox, which runs in your own Googl
 - **Search** across titles, article text, highlights, notes, tags, authors and sites, optionally including feed
   items you haven't saved.
 - **Export to Obsidian**: **Finish & export** at the end of an article writes one Markdown note (YAML front
-  matter, your notes, highlights, optionally the full text) to a folder you choose, then archives the article.
-  A note on a highlight becomes a footnote. Re-exporting overwrites the same file. Settings can batch-export the
-  archive, and any note can be shared as Markdown instead.
+  matter, your notes, highlights, optionally the full text) to a folder on the phone, or straight to a Google
+  Drive folder (see [Obsidian notes via Google Drive](#obsidian-notes-via-google-drive)), then archives the
+  article. A note on a highlight becomes a footnote. Re-exporting overwrites the same file. Settings can
+  batch-export the archive, and any note can be shared as Markdown instead.
 
 ### Example note
 
@@ -68,8 +69,10 @@ Your overall notes.
 
 ### Getting notes into a vault on your computer
 
-The app writes to a folder on the phone. To get the notes into your vault, sync that folder into the vault
-(Syncthing, FolderSync or similar), or share notes to a cloud folder that the vault also syncs.
+By default the app writes to a folder on the phone; to get the notes into your vault, sync that folder into the
+vault (Syncthing, FolderSync or similar). If Google Drive for desktop syncs your vault, the app can instead send
+each note straight to a folder of the vault in Drive: see
+[Obsidian notes via Google Drive](#obsidian-notes-via-google-drive).
 
 ## Desktop inbox
 
@@ -93,10 +96,35 @@ feeds, and during the background refresh, then removes them from the inbox.
 6. On the phone, scan the QR code on the setup page, open it in the browser and Share it to *Save to Miscellany*.
    The app recognises the address and connects. You can also paste it under Settings > Desktop inbox.
 
-Keep the inbox address private: anyone who has it can add links (and do nothing else). If it leaks, delete the
-`KEY` script property in the Apps Script project settings, open the web app again to get a new key, and reconnect
-the phone. After changing `Code.gs`, use **Deploy > Manage deployments > Edit > New version** so the address stays
-the same.
+Keep the inbox address private: anyone who has it can add links, and, if you set up the notes folder below, save
+`.md` files into that one folder (overwriting a note with the same name). It can do nothing else. If it leaks,
+delete the `KEY` script property in the Apps Script project settings, open the web app again to get a new key, and
+reconnect the phone. After changing `Code.gs`, use **Deploy > Manage deployments > Edit > New version** so the
+address stays the same.
+
+### Obsidian notes via Google Drive
+
+The inbox can also save exported notes into a Google Drive folder, so they reach a vault that Google Drive for
+desktop syncs without a sync app on the phone, and without the PC being on. The note is saved in Drive at once;
+Drive for desktop downloads it into the vault the next time the PC is running. The folder can be in My Drive or
+inside a computer backup under "Computers", as long as it's a folder within the backed-up folder rather than the
+backed-up folder itself.
+
+1. Set up the desktop inbox as above. If you set it up before notes existed, replace `Code.gs` with the current
+   [`inbox/Code.gs`](inbox/Code.gs) and save.
+2. Open the target folder (for example your vault's `notes_articles`) in Google Drive in a browser and copy its
+   address (`https://drive.google.com/drive/folders/...`).
+3. In the Apps Script project, **Project Settings > Script properties > Add script property**: name
+   `NOTES_FOLDER`, value the folder address. Save.
+4. In the editor, pick **checkNotesFolder** next to Run and click Run. Google asks you to allow access to your
+   Drive (Advanced > Go to Miscellany inbox, as before). The Execution log should name the folder.
+5. **Deploy > Manage deployments > Edit** (pencil) **> Version: New version > Deploy**. The address stays the same.
+6. In the app, **Settings > Send notes to Google Drive**, then **Check Drive folder**. It should name the folder.
+
+**Finish & export** now sends the note to that folder. Without a connection the article is still archived and
+its note waits; waiting notes are sent when the app comes to the front, during the background refresh, or when
+you tap Check Drive folder. Re-exporting an article overwrites its note in Drive, including any edits you made to
+it in Obsidian.
 
 ## Building
 

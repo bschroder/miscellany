@@ -57,6 +57,30 @@ class InboxTest {
     }
 
     @Test
+    fun buildsNoteRequest() {
+        assertEquals("$address&action=note&name=A%20title%20%26%20more.md", Inbox.noteUrl(address, "A title & more.md"))
+        assertEquals("$address&action=folder", Inbox.folderUrl(address))
+        val md = "---\ntitle: \"Über – “quotes”\"\n---\n"
+        assertEquals(md, String(java.util.Base64.getDecoder().decode(Inbox.noteBody(md)), Charsets.UTF_8))
+    }
+
+    @Test
+    fun parsesNoteReplies() {
+        assertEquals("A title.md", Inbox.parseSaved("miscellany-inbox 2\nok saved A title.md\n"))
+        assertEquals("notes_articles", Inbox.parseFolder("miscellany-inbox 2\nok folder notes_articles\n"))
+        val e = assertThrows(Inbox.InboxException::class.java) {
+            Inbox.parseSaved("miscellany-inbox 2\nerror no notes folder is set up\n")
+        }
+        assertEquals("The inbox says: no notes folder is set up.", e.message)
+        // An inbox script from before notes existed answers a POST with an Apps Script error page.
+        val old = assertThrows(Inbox.InboxException::class.java) {
+            Inbox.parseSaved("<!doctype html><html>Script function not found: doPost</html>")
+        }
+        assertTrue(old.message!!.contains("Update the inbox script"))
+        assertThrows(Inbox.InboxException::class.java) { Inbox.parseFolder("miscellany-inbox 1\n") }
+    }
+
+    @Test
     fun rejectsOtherReplies() {
         assertThrows(IOException::class.java) { Inbox.parse("<!doctype html><html>Sign in</html>") }
         val e = assertThrows(IOException::class.java) {
