@@ -4,6 +4,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -38,6 +39,23 @@ object Net {
             val body = response.body ?: throw IOException("The site sent an empty page.")
             if (body.contentLength() > MAX_BYTES) throw IOException("The page is too large.")
             return Page(response.request.url.toString(), response.header("Content-Type"), body.bytes())
+        }
+    }
+
+    /**
+     * Blocking POST of a text body. Call from an IO dispatcher. Apps Script answers a POST with a redirect, which
+     * OkHttp follows as a GET to fetch the reply.
+     */
+    fun post(url: String, contentType: String, body: String): Page {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", UA)
+            .post(body.toRequestBody(contentType.toMediaTypeOrNull()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("The server answered HTTP ${response.code}.")
+            val bytes = response.body?.bytes() ?: throw IOException("The server sent an empty reply.")
+            return Page(response.request.url.toString(), response.header("Content-Type"), bytes)
         }
     }
 }

@@ -3,7 +3,10 @@
  *
  * A bookmarklet in desktop Chrome adds the page you're on (action=add). The Miscellany app on the phone
  * collects the waiting links (action=list), saves them to its Library, then removes them here (action=ack).
- * Links are kept in this script's own properties, in your Google account. Nothing else is stored.
+ * Links are kept in this script's own properties, in your Google account.
+ *
+ * Optionally, the app also sends finished articles here as Obsidian notes (POST action=note). They are saved as
+ * .md files into one Drive folder: the one named in the NOTES_FOLDER script property, and no other.
  *
  * Setup: see "Desktop inbox" in the app's README. In short: paste this file into a new Apps Script project,
  * deploy it as a web app (Execute as: Me, Who has access: Anyone), then open the web app address once.
@@ -12,7 +15,8 @@
 
 var PREFIX = 'link:';
 var MAX_PENDING = 1000;
-var HEADER = 'miscellany-inbox 1';
+var HEADER = 'miscellany-inbox 2';
+var MAX_NOTE_CHARS = 5000000;
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -35,7 +39,7 @@ function doGet(e) {
   }
   var given = String(p.key || '').replace(/[\s"']/g, '');
   if (given !== key) {
-    if (p.action === 'list' || p.action === 'ack') return text_(HEADER + '\nerror the key in this inbox address is wrong\n');
+    if (p.action === 'list' || p.action === 'ack' || p.action === 'folder') return text_(HEADER + '\nerror the key in this inbox address is wrong\n');
     var why = given
       ? 'The key in this address (' + given.length + ' characters, starting "' + esc_(given.slice(0, 4)) +
         '") doesn\'t match this inbox\'s key (' + key.length + ' characters). Check that you copied the KEY ' +
@@ -50,7 +54,79 @@ function doGet(e) {
     case 'add': return add_(p.url, p.title);
     case 'list': return list_();
     case 'ack': return ack_(p.ids);
+    case 'folder': return folderInfo_();
     default: return setupPage_(key);
+  }
+}
+
+/** The app sends notes here: ?key=...&action=note&name=<file>.md, body = the note as base64 (UTF-8). */
+function doPost(e) {
+  var p = (e && e.parameter) || {};
+  var key = PropertiesService.getScriptProperties().getProperty('KEY');
+  if (!key || String(p.key || '').replace(/[\s"']/g, '') !== key) {
+    return text_(HEADER + '\nerror the key in this inbox address is wrong\n');
+  }
+  if (p.action !== 'note') return text_(HEADER + '\nerror this inbox doesn\'t know that request\n');
+  return saveNote_(p.name, e.postData ? e.postData.contents : '');
+}
+
+/** Run this from the editor after setting NOTES_FOLDER: it checks the folder and asks for Drive access. */
+function checkNotesFolder() {
+  var f = notesFolder_();
+  Logger.log(f.folder
+    ? 'Notes will be saved to "' + f.folder.getName() + '" (' + f.folder.getUrl() + ').'
+    : 'Problem: ' + f.problem);
+}
+
+/** Creates or overwrites one note in the notes folder. */
+function saveNote_(name, data) {
+  name = String(name || '').trim();
+  if (!/\.md$/i.test(name) || /[\\\/\u0000-\u001f]/.test(name) || name.charAt(0) === '.' || name.length > 200) {
+    return text_(HEADER + '\nerror that isn\'t a note file name\n');
+  }
+  var f = notesFolder_();
+  if (!f.folder) return text_(HEADER + '\nerror ' + f.problem + '\n');
+  var note;
+  try {
+    note = Utilities.newBlob(Utilities.base64Decode(String(data || ''))).getDataAsString('UTF-8');
+  } catch (err) {
+    return text_(HEADER + '\nerror the note arrived damaged\n');
+  }
+  if (!note) return text_(HEADER + '\nerror the note arrived empty\n');
+  if (note.length > MAX_NOTE_CHARS) return text_(HEADER + '\nerror the note is too long\n');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var q = "title = '" + name.replace(/'/g, "\\'") + "' and trashed = false";
+    var existing = f.folder.searchFiles(q);
+    if (existing.hasNext()) existing.next().setContent(note);
+    else f.folder.createFile(name, note, 'text/markdown');
+  } finally {
+    lock.releaseLock();
+  }
+  return text_(HEADER + '\nok saved ' + name + '\n');
+}
+
+/** For the app's "Check Drive folder" button. */
+function folderInfo_() {
+  var f = notesFolder_();
+  return text_(HEADER + '\n' + (f.folder ? 'ok folder ' + f.folder.getName() : 'error ' + f.problem) + '\n');
+}
+
+/** The NOTES_FOLDER script property (a folder link or ID) as {folder} or {problem}. */
+function notesFolder_() {
+  var v = String(PropertiesService.getScriptProperties().getProperty('NOTES_FOLDER') || '').trim();
+  if (!v) {
+    return { problem: 'no notes folder is set up. Add the script property NOTES_FOLDER with the Drive folder\'s link' };
+  }
+  var m = v.match(/folders\/([-\w]+)/) || v.match(/^([-\w]{10,})$/);
+  if (!m) return { problem: 'NOTES_FOLDER doesn\'t look like a Drive folder link or ID' };
+  try {
+    var folder = DriveApp.getFolderById(m[1]);
+    if (folder.isTrashed()) return { problem: 'the NOTES_FOLDER folder is in the Drive trash' };
+    return { folder: folder };
+  } catch (err) {
+    return { problem: 'the NOTES_FOLDER folder can\'t be opened (' + err.message + ')' };
   }
 }
 
@@ -148,10 +224,19 @@ function setupPage_(key) {
     '<p class="small">Or paste the address into Miscellany under Settings &gt; Desktop inbox:</p>' +
     '<textarea readonly rows="3" onclick="this.select()">' + esc_(inbox) + '</textarea>' +
     '<h2>Waiting for the phone</h2><p>' + waiting + (waiting === 1 ? ' link' : ' links') + '</p>' +
+    '<h2>Obsidian notes</h2><p>' + notesStatus_() + '</p>' +
     '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>' +
     '<script>try { new QRCode(document.getElementById("qr"), { text: ' + JSON.stringify(inbox) +
     ', width: 220, height: 220 }); } catch (e) { document.getElementById("qr").textContent = ' +
     '"(The code could not be drawn. Use the address below.)"; }</script>');
+}
+
+function notesStatus_() {
+  if (!PropertiesService.getScriptProperties().getProperty('NOTES_FOLDER')) {
+    return 'Not set up. To have the app save notes to Drive, add the script property NOTES_FOLDER (see the README).';
+  }
+  var f = notesFolder_();
+  return f.folder ? 'Saved to the Drive folder <b>' + esc_(f.folder.getName()) + '</b>.' : 'Problem: ' + esc_(f.problem) + '.';
 }
 
 function page_(title, body) {

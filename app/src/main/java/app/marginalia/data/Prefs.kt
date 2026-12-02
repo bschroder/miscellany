@@ -35,4 +35,24 @@ class Prefs(context: Context) {
     var inboxAddress: String?
         get() = sp.getString("inbox_address", null)?.takeIf { it.isNotBlank() }
         set(v) = sp.edit().putString("inbox_address", v?.trim()?.takeIf { it.isNotEmpty() }).apply()
+
+    /** Send exported notes to Google Drive through the desktop inbox instead of writing them to a phone folder. */
+    var exportToDrive: Boolean
+        get() = sp.getBoolean("export_to_drive", false)
+        set(v) = sp.edit().putBoolean("export_to_drive", v).apply()
+
+    /** Articles whose note couldn't be sent to Drive yet (no connection), oldest id first. */
+    val queuedDriveExports: List<Long>
+        get() = (sp.getStringSet("drive_queue", null) ?: emptySet()).mapNotNull { it.toLongOrNull() }.sorted()
+
+    fun queueDriveExport(id: Long) = editQueue { it += id.toString() }
+
+    fun unqueueDriveExport(id: Long) = editQueue { it -= id.toString() }
+
+    @Synchronized
+    private fun editQueue(change: (MutableSet<String>) -> Unit) {
+        val set = HashSet(sp.getStringSet("drive_queue", null) ?: emptySet())
+        change(set)
+        sp.edit().putStringSet("drive_queue", set).apply()
+    }
 }

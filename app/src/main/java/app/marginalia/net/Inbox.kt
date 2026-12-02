@@ -10,7 +10,13 @@ import java.io.IOException
 object Inbox {
     data class Item(val id: String, val url: String)
 
+    /** The inbox answered, but with a problem (as opposed to not being reachable at all). */
+    class InboxException(message: String) : IOException(message)
+
     private const val HEADER = "miscellany-inbox"
+    private const val UPDATE_HINT =
+        "Update the inbox script (Code.gs) and deploy a new version, as described under \"Obsidian notes via Google " +
+            "Drive\" in the app's README."
 
     /** The inbox address (".../exec?key=...") found in a piece of text, without any other parameters, or null. */
     fun addressFrom(text: String): String? {
@@ -41,38 +47,67 @@ object Inbox {
         }
     }
 
-    fun listUrl(address: String): String = withAction(address, "list", null)
+    fun listUrl(address: String): String = withAction(address, "list")
 
-    fun ackUrl(address: String, ids: List<String>): String = withAction(address, "ack", ids.joinToString(","))
+    fun ackUrl(address: String, ids: List<String>): String = withAction(address, "ack", "ids" to ids.joinToString(","))
 
-    private fun withAction(address: String, action: String, ids: String?): String {
+    /** Where to POST a note (the body is the note, base64 encoded). */
+    fun noteUrl(address: String, fileName: String): String = withAction(address, "note", "name" to fileName)
+
+    /** Asks which Drive folder notes are saved to. */
+    fun folderUrl(address: String): String = withAction(address, "folder")
+
+    private fun withAction(address: String, action: String, vararg params: Pair<String, String>): String {
         val b = (address.toHttpUrlOrNull() ?: throw IOException("The inbox address isn't a web address."))
             .newBuilder()
             .setQueryParameter("action", action)
-        if (ids != null) b.setQueryParameter("ids", ids)
+        for ((k, v) in params) b.setQueryParameter(k, v)
         return b.build().toString()
     }
+
+    /** The body for [noteUrl]: base64 keeps the note's characters intact on the way into Apps Script. */
+    fun noteBody(markdown: String): String =
+        java.util.Base64.getEncoder().encodeToString(markdown.toByteArray(Charsets.UTF_8))
 
     /**
      * Reads the inbox's reply: a header line, then one "id<TAB>link" line per waiting link.
      * Throws if the reply isn't from an inbox (a Google sign-in page, say) or reports an error.
      */
     fun parse(reply: String): List<Item> {
-        val lines = reply.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-        if (lines.firstOrNull()?.startsWith(HEADER) != true) {
-            throw IOException(
-                "That address didn't answer like a Miscellany inbox. Check that the script is deployed as a web app " +
-                    "with access for \"Anyone\", and that the address is complete."
-            )
-        }
-        lines.firstOrNull { it.startsWith("error") }?.let {
-            throw IOException("The inbox says: ${it.removePrefix("error").trim()}.")
-        }
+        val lines = checked(
+            reply,
+            "That address didn't answer like a Miscellany inbox. Check that the script is deployed as a web app " +
+                "with access for \"Anyone\", and that the address is complete.",
+        )
         return lines.drop(1).mapNotNull { line ->
             val tab = line.indexOf('\t')
             if (tab <= 0) return@mapNotNull null
             val url = line.substring(tab + 1).trim()
             if (url.isEmpty()) null else Item(line.substring(0, tab), url)
         }
+    }
+
+    /** Reads the reply to [noteUrl] and returns the saved file's name. */
+    fun parseSaved(reply: String): String {
+        val lines = checked(reply, "The inbox didn't take the note. $UPDATE_HINT")
+        return lines.firstOrNull { it.startsWith("ok saved ") }?.removePrefix("ok saved ")?.trim()
+            ?: throw InboxException("The inbox didn't confirm the note was saved. $UPDATE_HINT")
+    }
+
+    /** Reads the reply to [folderUrl] and returns the folder's name. */
+    fun parseFolder(reply: String): String {
+        val lines = checked(reply, "The inbox didn't answer the question. $UPDATE_HINT")
+        return lines.firstOrNull { it.startsWith("ok folder ") }?.removePrefix("ok folder ")?.trim()
+            ?: throw InboxException("The inbox doesn't know about a notes folder yet. $UPDATE_HINT")
+    }
+
+    /** The reply's non-empty lines, after checking it comes from an inbox and reports no error. */
+    private fun checked(reply: String, notAnInbox: String): List<String> {
+        val lines = reply.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+        if (lines.firstOrNull()?.startsWith(HEADER) != true) throw InboxException(notAnInbox)
+        lines.firstOrNull { it.startsWith("error") }?.let {
+            throw InboxException("The inbox says: ${it.removePrefix("error").trim()}.")
+        }
+        return lines
     }
 }
