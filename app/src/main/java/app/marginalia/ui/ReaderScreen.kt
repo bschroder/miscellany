@@ -505,7 +505,7 @@ fun ReaderScreen(id: Long, onBack: () -> Unit) {
 
 /** What the export dialog shows: sending, then the outcome. */
 private sealed class ExportDialog {
-    data object Sending : ExportDialog()
+    object Sending : ExportDialog()
     data class Done(val name: String, val toDrive: Boolean, val archived: Boolean) : ExportDialog()
     data class Queued(val archived: Boolean) : ExportDialog()
     data class Failed(val message: String, val archive: Boolean) : ExportDialog()
@@ -533,13 +533,12 @@ private fun ExportResultDialog(d: ExportDialog, onClose: () -> Unit, onRetry: (a
             icon = { Icon(Icons.Filled.Done, null) },
             title = { Text(if (d.toDrive) "Saved to Google Drive" else "Exported") },
             text = {
-                Text(
-                    if (d.toDrive) {
-                        "\"${d.name}\" is in your Drive notes folder. It appears in your vault once Drive for desktop syncs."
-                    } else {
-                        "\"${d.name}\" is in your export folder."
-                    } + if (d.archived) archivedNote else ""
-                )
+                val where = if (d.toDrive) {
+                    "\"${d.name}\" is in your Drive notes folder. It appears in your vault once Drive for desktop syncs."
+                } else {
+                    "\"${d.name}\" is in your export folder."
+                }
+                Text(where + (if (d.archived) archivedNote else ""))
             },
         )
         is ExportDialog.Queued -> AlertDialog(
@@ -549,7 +548,7 @@ private fun ExportResultDialog(d: ExportDialog, onClose: () -> Unit, onRetry: (a
             text = {
                 Text(
                     "There's no connection right now. The note will be sent to Google Drive automatically when you're " +
-                        "online." + if (d.archived) archivedNote else ""
+                        "online." + (if (d.archived) archivedNote else "")
                 )
             },
         )
