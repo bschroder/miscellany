@@ -41,6 +41,11 @@ class Repository(private val db: AppDatabase, private val inboxAddress: () -> St
 
     private fun now() = System.currentTimeMillis()
 
+    /** Counts words for articles saved before reading times existed. Cheap once done: finds nothing. */
+    suspend fun backfillWordCounts() = withContext(Dispatchers.IO) {
+        articleDao.uncounted().forEach { articleDao.setWordCount(it.id, countWords(it.textContent)) }
+    }
+
     // ---- reading ----
 
     val feeds: Flow<List<Feed>> = feedDao.observeAll()
@@ -122,6 +127,7 @@ class Repository(private val db: AppDatabase, private val inboxAddress: () -> St
                 summary = text.take(300).takeIf { it.isNotBlank() },
                 contentHtml = if (isFull) clean else null,
                 textContent = if (isFull) text else null,
+                wordCount = if (isFull) countWords(text) else 0,
                 imageUrl = item.imageUrl,
                 publishedAt = published,
             )
@@ -232,7 +238,7 @@ class Repository(private val db: AppDatabase, private val inboxAddress: () -> St
         if (isLocalUrl(a.url)) return@withContext
         try {
             val r = Extractor.extract(a.url)
-            articleDao.setContent(id, r.title, r.author, r.siteName, r.html, r.text, r.imageUrl, r.published, r.excerpt, r.paywalled)
+            articleDao.setContent(id, r.title, r.author, r.siteName, r.html, r.text, r.imageUrl, r.published, r.excerpt, r.paywalled, countWords(r.text))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -264,7 +270,7 @@ class Repository(private val db: AppDatabase, private val inboxAddress: () -> St
             throw e
         }
         keepIdentity(a, r).let {
-            articleDao.setContent(id, it.title, it.author, it.siteName, it.html, it.text, it.imageUrl, it.published, it.excerpt, it.paywalled)
+            articleDao.setContent(id, it.title, it.author, it.siteName, it.html, it.text, it.imageUrl, it.published, it.excerpt, it.paywalled, countWords(it.text))
         }
     }
 
@@ -272,7 +278,7 @@ class Repository(private val db: AppDatabase, private val inboxAddress: () -> St
     suspend fun loadFromFile(id: Long, file: PickedFile) = withContext(Dispatchers.IO) {
         val a = articleDao.get(id) ?: return@withContext
         val r = keepIdentity(a, FileText.read(file)).copy(paywalled = false)
-        articleDao.setContent(id, r.title, r.author, r.siteName, r.html, r.text, r.imageUrl, r.published, r.excerpt, false)
+        articleDao.setContent(id, r.title, r.author, r.siteName, r.html, r.text, r.imageUrl, r.published, r.excerpt, false, countWords(r.text))
     }
 
     /** Keeps the article's own title and site when it already has them. */
@@ -301,6 +307,7 @@ class Repository(private val db: AppDatabase, private val inboxAddress: () -> St
                 summary = r.excerpt,
                 contentHtml = r.html,
                 textContent = r.text,
+                wordCount = countWords(r.text),
                 publishedAt = r.published,
                 state = STATE_SAVED,
                 isRead = false,

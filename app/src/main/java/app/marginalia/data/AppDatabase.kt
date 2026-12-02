@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Feed::class, Article::class, Highlight::class], version = 2, exportSchema = false)
+@Database(entities = [Feed::class, Article::class, Highlight::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun feeds(): FeedDao
     abstract fun articles(): ArticleDao
@@ -16,6 +16,13 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE articles ADD COLUMN paywalled INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** Adds the word count behind the reading time; existing articles are counted on the next start. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE articles ADD COLUMN wordCount INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

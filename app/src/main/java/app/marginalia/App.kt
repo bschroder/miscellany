@@ -30,11 +30,12 @@ class App : Application() {
         instance = this
         PDFBoxResourceLoader.init(applicationContext)
         val db = Room.databaseBuilder(this, AppDatabase::class.java, "marginalia.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .build()
         prefs = Prefs(this)
         repo = Repository(db) { prefs.inboxAddress }
         RefreshWorker.schedule(this, prefs.backgroundRefresh)
+        appScope.launch { runCatching { repo.backfillWordCounts() } }
     }
 
     private var lastInboxCheck = 0L

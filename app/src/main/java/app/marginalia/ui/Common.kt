@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.marginalia.data.ArticleSummary
+import app.marginalia.data.readingTime
 import app.marginalia.net.Urls
 import kotlinx.coroutines.launch
 
@@ -86,7 +87,7 @@ fun ArticleRow(
         ListItem(
             modifier = Modifier.combinedClickable(onClick = onOpen, onLongClick = { menu = true }),
             overlineContent = {
-                val bits = listOfNotNull(source, relTime(a.publishedAt ?: a.addedAt))
+                val bits = listOfNotNull(source, relTime(a.publishedAt ?: a.addedAt), readingTime(a.wordCount))
                 Text(bits.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             headlineContent = {

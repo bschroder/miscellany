@@ -92,12 +92,19 @@ interface ArticleDao {
         "UPDATE articles SET title = COALESCE(:title, title), author = COALESCE(:author, author), " +
             "siteName = COALESCE(:siteName, siteName), contentHtml = :html, textContent = :text, " +
             "imageUrl = COALESCE(:imageUrl, imageUrl), publishedAt = COALESCE(publishedAt, :publishedAt), " +
-            "summary = COALESCE(:excerpt, summary), paywalled = :paywalled, extractError = NULL WHERE id = :id"
+            "summary = COALESCE(:excerpt, summary), paywalled = :paywalled, wordCount = :words, " +
+            "extractError = NULL WHERE id = :id"
     )
     suspend fun setContent(
         id: Long, title: String?, author: String?, siteName: String?, html: String, text: String,
-        imageUrl: String?, publishedAt: Long?, excerpt: String?, paywalled: Boolean,
+        imageUrl: String?, publishedAt: Long?, excerpt: String?, paywalled: Boolean, words: Int,
     )
+
+    @Query("SELECT id, textContent FROM articles WHERE wordCount = 0 AND textContent IS NOT NULL AND textContent != ''")
+    suspend fun uncounted(): List<TextRow>
+
+    @Query("UPDATE articles SET wordCount = :words WHERE id = :id")
+    suspend fun setWordCount(id: Long, words: Int)
 
     @Query("UPDATE articles SET paywalled = :paywalled WHERE id = :id")
     suspend fun setPaywalled(id: Long, paywalled: Boolean)

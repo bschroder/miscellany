@@ -53,6 +53,8 @@ data class Article(
     val extractError: String? = null,
     /** The page looked subscriber-only when it was downloaded; the reader suggests archive.ph. */
     @ColumnInfo(defaultValue = "0") val paywalled: Boolean = false,
+    /** Words in [textContent]; 0 when the full text isn't downloaded yet. Drives the reading time. */
+    @ColumnInfo(defaultValue = "0") val wordCount: Int = 0,
 )
 
 /** Articles read from a file have an address like `local:<hash>/<file name>` instead of a web link. */
@@ -78,10 +80,26 @@ data class ArticleSummary(
     val isRead: Boolean,
     val exportedAt: Long?,
     val scrollProgress: Float,
+    val wordCount: Int,
 )
 
 const val SUMMARY_COLS =
-    "id, url, feedId, title, author, siteName, summary, publishedAt, addedAt, stateAt, state, isRead, exportedAt, scrollProgress"
+    "id, url, feedId, title, author, siteName, summary, publishedAt, addedAt, stateAt, state, isRead, exportedAt, scrollProgress, wordCount"
+
+/** Average adult silent reading speed for non-fiction, in words per minute. */
+const val WORDS_PER_MINUTE = 230
+
+private val WORD = Regex("""[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*""")
+
+/** Counts words: runs of letters or digits, keeping "don't" and "well-known" as one word. */
+fun countWords(text: String?): Int = if (text.isNullOrBlank()) 0 else WORD.findAll(text).count()
+
+/** "7 min read", or null when the article has no text yet. */
+fun readingTime(words: Int): String? =
+    if (words <= 0) null else "${maxOf(1, Math.round(words.toDouble() / WORDS_PER_MINUTE).toInt())} min read"
+
+/** Id and text of an article whose word count hasn't been worked out yet. */
+data class TextRow(val id: Long, val textContent: String)
 
 @Entity(
     tableName = "highlights",

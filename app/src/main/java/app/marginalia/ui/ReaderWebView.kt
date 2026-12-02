@@ -13,6 +13,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import app.marginalia.data.Article
 import app.marginalia.data.Highlight
+import app.marginalia.data.readingTime
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.DateFormat
@@ -115,6 +116,7 @@ object ReaderHtml {
             a.siteName,
             a.author,
             a.publishedAt?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) },
+            readingTime(a.wordCount),
         ).joinToString(" · ")
         return buildString {
             append("<!doctype html><html><head><meta charset=\"utf-8\">")
