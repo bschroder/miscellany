@@ -31,7 +31,7 @@ class App : Application() {
         instance = this
         PDFBoxResourceLoader.init(applicationContext)
         val db = Room.databaseBuilder(this, AppDatabase::class.java, "marginalia.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
             .build()
         prefs = Prefs(this)
         repo = Repository(db) { prefs.inboxAddress }

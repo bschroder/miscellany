@@ -40,8 +40,11 @@ interface ArticleDao {
     )
     fun observeFeedItems(feedId: Long?, unreadOnly: Boolean): Flow<List<ArticleSummary>>
 
-    @Query("SELECT $SUMMARY_COLS FROM articles WHERE state = :state ORDER BY stateAt DESC")
-    fun observeByState(state: Int): Flow<List<ArticleSummary>>
+    @Query(
+        "SELECT $SUMMARY_COLS FROM articles WHERE state = :state AND (:starredOnly = 0 OR starred = 1) " +
+            "ORDER BY stateAt DESC"
+    )
+    fun observeByState(state: Int, starredOnly: Boolean): Flow<List<ArticleSummary>>
 
     @Query(
         "SELECT $SUMMARY_COLS FROM articles WHERE (:includeFeed = 1 OR state IN (1, 2)) AND (" +
@@ -72,6 +75,9 @@ interface ArticleDao {
 
     @Query("UPDATE articles SET isRead = 1 WHERE feedId IS NOT NULL AND (:feedId IS NULL OR feedId = :feedId)")
     suspend fun markAllRead(feedId: Long?)
+
+    @Query("UPDATE articles SET starred = :starred WHERE id = :id")
+    suspend fun setStarred(id: Long, starred: Boolean)
 
     @Query("UPDATE articles SET note = :note WHERE id = :id")
     suspend fun setNote(id: Long, note: String)

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -24,8 +25,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -92,6 +95,8 @@ fun HomeScreen(openArticle: (Long) -> Unit, openFeeds: () -> Unit, openSettings:
     var refreshing by remember { mutableStateOf(false) }
     var selectedFeed by rememberSaveable { mutableStateOf<Long?>(null) }
     var unreadOnly by rememberSaveable { mutableStateOf(false) }
+    var libraryStarredOnly by rememberSaveable { mutableStateOf(false) }
+    var archiveStarredOnly by rememberSaveable { mutableStateOf(false) }
     val feeds by repo.feeds.collectAsStateWithLifecycle(emptyList())
     val feedNames = remember(feeds) { feeds.associate { it.id to it.title } }
 
@@ -194,11 +199,15 @@ fun HomeScreen(openArticle: (Long) -> Unit, openFeeds: () -> Unit, openSettings:
                 )
                 Tab.Library -> StateTab(
                     STATE_SAVED, openArticle,
+                    starredOnly = libraryStarredOnly,
+                    onStarredOnly = { libraryStarredOnly = it },
                     emptyTitle = "Nothing saved yet",
                     emptyBody = "Tap Save link, open a file (PDF, Word, EPUB, HTML, text) with the file button above, or use Share > Save to Miscellany from your browser. Feed items you bookmark land here too.",
                 )
                 Tab.Archive -> StateTab(
                     STATE_ARCHIVED, openArticle,
+                    starredOnly = archiveStarredOnly,
+                    onStarredOnly = { archiveStarredOnly = it },
                     emptyTitle = "Archive is empty",
                     emptyBody = "Finished articles move here after you export them to Obsidian.",
                 )
@@ -302,31 +311,53 @@ private fun FeedItemsTab(
 }
 
 @Composable
-private fun StateTab(state: Int, openArticle: (Long) -> Unit, emptyTitle: String, emptyBody: String) {
+private fun StateTab(
+    state: Int,
+    openArticle: (Long) -> Unit,
+    starredOnly: Boolean,
+    onStarredOnly: (Boolean) -> Unit,
+    emptyTitle: String,
+    emptyBody: String,
+) {
     val app = App.instance
     val repo = app.repo
     val ctx = LocalContext.current
-    val items by remember(state) { repo.byState(state) }.collectAsStateWithLifecycle(emptyList())
+    val items by remember(state, starredOnly) { repo.byState(state, starredOnly) }.collectAsStateWithLifecycle(emptyList())
     var toDelete by remember { mutableStateOf<ArticleSummary?>(null) }
 
-    if (items.isEmpty()) {
-        EmptyState(emptyTitle, emptyBody)
-    } else {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
-            items(items, key = { it.id }) { a ->
-                val actions = buildList {
-                    if (state == STATE_SAVED) add(RowAction("Archive") { app.appScope.launch { repo.setState(a.id, STATE_ARCHIVED) } })
-                    if (state == STATE_ARCHIVED) add(RowAction("Move to Library") { app.appScope.launch { repo.setState(a.id, STATE_SAVED) } })
-                    add(RowAction(if (a.isRead) "Mark unread" else "Mark read") { app.appScope.launch { repo.markRead(a.id, !a.isRead) } })
-                    if (!isLocalUrl(a.url)) add(RowAction("Open in browser") { openUrl(ctx, a.url) })
-                    add(RowAction("Delete") { toDelete = a })
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(horizontal = 12.dp)) {
+            FilterChip(
+                selected = starredOnly,
+                onClick = { onStarredOnly(!starredOnly) },
+                label = { Text("Starred") },
+                leadingIcon = { Icon(if (starredOnly) Icons.Filled.Star else Icons.Outlined.StarBorder, null, Modifier.size(18.dp)) },
+            )
+        }
+        when {
+            items.isEmpty() && starredOnly -> EmptyState(
+                "No starred articles here",
+                "Tap the star on an article, here or in the reader, to find it again with this filter.",
+            )
+            items.isEmpty() -> EmptyState(emptyTitle, emptyBody)
+            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+                items(items, key = { it.id }) { a ->
+                    val actions = buildList {
+                        add(RowAction(if (a.starred) "Unstar" else "Star") { app.appScope.launch { repo.setStarred(a.id, !a.starred) } })
+                        if (state == STATE_SAVED) add(RowAction("Archive") { app.appScope.launch { repo.setState(a.id, STATE_ARCHIVED) } })
+                        if (state == STATE_ARCHIVED) add(RowAction("Move to Library") { app.appScope.launch { repo.setState(a.id, STATE_SAVED) } })
+                        add(RowAction(if (a.isRead) "Mark unread" else "Mark read") { app.appScope.launch { repo.markRead(a.id, !a.isRead) } })
+                        if (!isLocalUrl(a.url)) add(RowAction("Open in browser") { openUrl(ctx, a.url) })
+                        add(RowAction("Delete") { toDelete = a })
+                    }
+                    ArticleRow(
+                        a = a,
+                        source = listOfNotNull(a.siteName ?: Urls.host(a.url), if (a.exportedAt != null) "exported" else null).joinToString(" · "),
+                        onOpen = { openArticle(a.id) },
+                        actions = actions,
+                        trailing = { StarButton(a.starred) { app.appScope.launch { repo.setStarred(a.id, !a.starred) } } },
+                    )
                 }
-                ArticleRow(
-                    a = a,
-                    source = listOfNotNull(a.siteName ?: Urls.host(a.url), if (a.exportedAt != null) "exported" else null).joinToString(" · "),
-                    onOpen = { openArticle(a.id) },
-                    actions = actions,
-                )
             }
         }
     }
@@ -381,7 +412,7 @@ private fun SearchTab(feedNames: Map<Long, String>, openArticle: (Long) -> Unit)
                     }
                     ArticleRow(
                         a = a,
-                        source = listOfNotNull(a.feedId?.let { feedNames[it] } ?: a.siteName, where).joinToString(" · "),
+                        source = listOfNotNull(a.feedId?.let { feedNames[it] } ?: a.siteName, where, if (a.starred) "★" else null).joinToString(" · "),
                         onOpen = { openArticle(a.id) },
                         actions = emptyList(),
                     )

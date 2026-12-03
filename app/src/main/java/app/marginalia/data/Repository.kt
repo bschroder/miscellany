@@ -50,7 +50,7 @@ class Repository(private val db: AppDatabase, private val inboxAddress: () -> St
 
     val feeds: Flow<List<Feed>> = feedDao.observeAll()
     fun feedItems(feedId: Long?, unreadOnly: Boolean) = articleDao.observeFeedItems(feedId, unreadOnly)
-    fun byState(state: Int) = articleDao.observeByState(state)
+    fun byState(state: Int, starredOnly: Boolean = false) = articleDao.observeByState(state, starredOnly)
     fun article(id: Long) = articleDao.observe(id)
     fun highlights(articleId: Long) = highlightDao.observeFor(articleId)
     suspend fun get(id: Long) = articleDao.get(id)
@@ -320,6 +320,12 @@ class Repository(private val db: AppDatabase, private val inboxAddress: () -> St
 
     suspend fun setState(id: Long, state: Int) = articleDao.setState(id, state, now())
     suspend fun markRead(id: Long, read: Boolean) = articleDao.setRead(id, read)
+
+    /** Stars or unstars an article. Starring a feed item also saves it, so it shows in the Library. */
+    suspend fun setStarred(id: Long, starred: Boolean) {
+        articleDao.setStarred(id, starred)
+        if (starred && articleDao.get(id)?.state == STATE_FEED) saveFromFeed(id)
+    }
     suspend fun setNote(id: Long, note: String) = articleDao.setNote(id, note)
     suspend fun setTags(id: Long, tags: String) = articleDao.setTags(id, tags)
     suspend fun setProgress(id: Long, progress: Float) = articleDao.setProgress(id, progress)

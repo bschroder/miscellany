@@ -8,6 +8,9 @@ import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +26,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -78,6 +83,18 @@ fun relTime(ms: Long): String =
     DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
 
 data class RowAction(val label: String, val run: () -> Unit)
+
+/** Gold when starred. */
+val STAR_COLOR = Color(0xFFF5B400)
+
+/** Star toggle for an article: filled and gold when starred, an outline otherwise. */
+@Composable
+fun StarButton(starred: Boolean, onToggle: () -> Unit) {
+    IconButton(onClick = onToggle) {
+        if (starred) Icon(Icons.Filled.Star, "Unstar", tint = STAR_COLOR)
+        else Icon(Icons.Outlined.StarBorder, "Star")
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

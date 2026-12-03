@@ -309,6 +309,11 @@ fun ReaderScreen(id: Long, onBack: () -> Unit) {
                                 ctx.toast("Moved back to Library")
                             }) { Icon(Icons.Filled.Unarchive, "Move to Library") }
                         }
+                        StarButton(a.starred) {
+                            val star = !a.starred
+                            app.appScope.launch { repo.setStarred(id, star) }
+                            if (star && a.state == STATE_FEED) ctx.toast("Starred and saved to Library")
+                        }
                         IconButton(onClick = { showNotes = true }) {
                             BadgedBox(badge = {
                                 if (highlights.isNotEmpty()) Badge { Text("${highlights.size}") }

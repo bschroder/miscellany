@@ -55,6 +55,8 @@ data class Article(
     @ColumnInfo(defaultValue = "0") val paywalled: Boolean = false,
     /** Words in [textContent]; 0 when the full text isn't downloaded yet. Drives the reading time. */
     @ColumnInfo(defaultValue = "0") val wordCount: Int = 0,
+    /** Starred as a favourite; the Library and Archive can show only these. */
+    @ColumnInfo(defaultValue = "0") val starred: Boolean = false,
 )
 
 /** Articles read from a file have an address like `local:<hash>/<file name>` instead of a web link. */
@@ -83,10 +85,11 @@ data class ArticleSummary(
     val wordCount: Int,
     /** Preview picture shown beside the title in lists. */
     val imageUrl: String?,
+    val starred: Boolean,
 )
 
 const val SUMMARY_COLS =
-    "id, url, feedId, title, author, siteName, summary, publishedAt, addedAt, stateAt, state, isRead, exportedAt, scrollProgress, wordCount, imageUrl"
+    "id, url, feedId, title, author, siteName, summary, publishedAt, addedAt, stateAt, state, isRead, exportedAt, scrollProgress, wordCount, imageUrl, starred"
 
 /** Average adult silent reading speed for non-fiction, in words per minute. */
 const val WORDS_PER_MINUTE = 230
