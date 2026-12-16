@@ -57,6 +57,8 @@ data class Article(
     @ColumnInfo(defaultValue = "0") val wordCount: Int = 0,
     /** Starred as a favourite; the Library and Archive can show only these. */
     @ColumnInfo(defaultValue = "0") val starred: Boolean = false,
+    /** Archived on purpose without exporting: "Export unexported archive" leaves it out. */
+    @ColumnInfo(defaultValue = "0") val skipExport: Boolean = false,
 )
 
 /** Articles read from a file have an address like `local:<hash>/<file name>` instead of a web link. */
@@ -86,10 +88,11 @@ data class ArticleSummary(
     /** Preview picture shown beside the title in lists. */
     val imageUrl: String?,
     val starred: Boolean,
+    val skipExport: Boolean,
 )
 
 const val SUMMARY_COLS =
-    "id, url, feedId, title, author, siteName, summary, publishedAt, addedAt, stateAt, state, isRead, exportedAt, scrollProgress, wordCount, imageUrl, starred"
+    "id, url, feedId, title, author, siteName, summary, publishedAt, addedAt, stateAt, state, isRead, exportedAt, scrollProgress, wordCount, imageUrl, starred, skipExport"
 
 /** Average adult silent reading speed for non-fiction, in words per minute. */
 const val WORDS_PER_MINUTE = 230

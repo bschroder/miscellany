@@ -153,7 +153,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         exportingAll = false
                         ctx.toast(
                             when {
-                                r.total == 0 -> "Everything in the Archive is already exported"
+                                r.total == 0 -> "Nothing to export (articles archived without exporting are left out)"
                                 r.queued > 0 -> "Exported ${r.exported} of ${r.total}. No connection: ${r.queued} will be sent later."
                                 else -> "Exported ${r.exported} of ${r.total}"
                             }

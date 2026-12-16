@@ -216,6 +216,20 @@ class Repository(private val db: AppDatabase, private val inboxAddress: () -> St
 
     private fun Net.Page.text() = String(bytes, Charsets.UTF_8)
 
+    /**
+     * Archives an article you read but don't want in Obsidian: it stays in the Archive as a record, and
+     * "Export unexported archive" skips it. Works on feed items too; their text is downloaded so the record is complete.
+     */
+    suspend fun archiveWithoutExport(id: Long) {
+        articleDao.archiveWithoutExport(id, now())
+        try {
+            ensureContent(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (ignored: Exception) {
+        }
+    }
+
     suspend fun saveFromFeed(id: Long) {
         articleDao.setState(id, STATE_SAVED, now())
         try {

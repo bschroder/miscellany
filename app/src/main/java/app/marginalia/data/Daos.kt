@@ -67,8 +67,12 @@ interface ArticleDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(article: Article): Long
 
-    @Query("UPDATE articles SET state = :state, stateAt = :at WHERE id = :id")
+    /** Moving an article clears "archived without exporting"; it is set again only by [archiveWithoutExport]. */
+    @Query("UPDATE articles SET state = :state, stateAt = :at, skipExport = 0 WHERE id = :id")
     suspend fun setState(id: Long, state: Int, at: Long)
+
+    @Query("UPDATE articles SET state = 2, stateAt = :at, skipExport = 1 WHERE id = :id")
+    suspend fun archiveWithoutExport(id: Long, at: Long)
 
     @Query("UPDATE articles SET isRead = :read WHERE id = :id")
     suspend fun setRead(id: Long, read: Boolean)
@@ -88,7 +92,7 @@ interface ArticleDao {
     @Query("UPDATE articles SET scrollProgress = :progress WHERE id = :id")
     suspend fun setProgress(id: Long, progress: Float)
 
-    @Query("UPDATE articles SET exportedAt = :at WHERE id = :id")
+    @Query("UPDATE articles SET exportedAt = :at, skipExport = 0 WHERE id = :id")
     suspend fun setExported(id: Long, at: Long)
 
     @Query("UPDATE articles SET extractError = :error WHERE id = :id")
@@ -129,7 +133,7 @@ interface ArticleDao {
     @Query("DELETE FROM articles WHERE state = 0 AND addedAt < :before")
     suspend fun prune(before: Long)
 
-    @Query("SELECT id FROM articles WHERE state = 2 AND exportedAt IS NULL")
+    @Query("SELECT id FROM articles WHERE state = 2 AND exportedAt IS NULL AND skipExport = 0")
     suspend fun archivedNotExported(): List<Long>
 }
 

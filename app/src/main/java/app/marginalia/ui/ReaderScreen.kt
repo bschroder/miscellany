@@ -194,6 +194,14 @@ fun ReaderScreen(id: Long, onBack: () -> Unit) {
         }
     }
 
+    /** Finishes an article that isn't worth a note: archived as a record, never exported. */
+    fun archiveWithoutExport() {
+        if (exporting) return
+        app.appScope.launch { repo.archiveWithoutExport(id) }
+        ctx.toast("Archived without exporting")
+        onBack()
+    }
+
     fun shareMarkdown() {
         scope.launch {
             try {
@@ -324,6 +332,9 @@ fun ReaderScreen(id: Long, onBack: () -> Unit) {
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 val close = { menuOpen = false }
                                 MenuEntry("Finish: export to Obsidian and archive") { close(); export(true) }
+                                if (a.state != STATE_ARCHIVED) {
+                                    MenuEntry("Finish: archive without exporting") { close(); archiveWithoutExport() }
+                                }
                                 MenuEntry("Export to Obsidian (keep in Library)") { close(); export(false) }
                                 MenuEntry("Share note as Markdown") { close(); shareMarkdown() }
                                 HorizontalDivider()
@@ -351,11 +362,22 @@ fun ReaderScreen(id: Long, onBack: () -> Unit) {
         floatingActionButton = {
             val a = article
             if (a != null && a.contentHtml != null && a.state != STATE_ARCHIVED && progress >= 0.9f) {
-                ExtendedFloatingActionButton(
-                    onClick = { export(true) },
-                    icon = { Icon(Icons.Filled.Done, null) },
-                    text = { Text(if (exporting) "Exporting…" else "Finish & export") },
-                )
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!exporting) {
+                        ExtendedFloatingActionButton(
+                            onClick = { archiveWithoutExport() },
+                            icon = { Icon(Icons.Filled.Archive, null) },
+                            text = { Text("Archive, don't export") },
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                    ExtendedFloatingActionButton(
+                        onClick = { export(true) },
+                        icon = { Icon(Icons.Filled.Done, null) },
+                        text = { Text(if (exporting) "Exporting…" else "Finish & export") },
+                    )
+                }
             }
         },
     ) { pad ->

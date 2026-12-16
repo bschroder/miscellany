@@ -283,12 +283,16 @@ private fun FeedItemsTab(
                             a = a,
                             source = a.feedId?.let { feedNames[it] } ?: a.siteName,
                             onOpen = { openArticle(a.id) },
-                            actions = listOf(
-                                RowAction(if (a.isRead) "Mark unread" else "Mark read") {
+                            actions = buildList {
+                                add(RowAction(if (a.isRead) "Mark unread" else "Mark read") {
                                     app.appScope.launch { repo.markRead(a.id, !a.isRead) }
-                                },
-                                RowAction("Open in browser") { openUrl(ctx, a.url) },
-                            ),
+                                })
+                                if (a.state != STATE_ARCHIVED) add(RowAction("Archive, don't export") {
+                                    app.appScope.launch { repo.archiveWithoutExport(a.id) }
+                                    ctx.toast("Archived without exporting")
+                                })
+                                add(RowAction("Open in browser") { openUrl(ctx, a.url) })
+                            },
                             trailing = {
                                 IconButton(onClick = {
                                     if (a.state == STATE_FEED) {
@@ -345,6 +349,7 @@ private fun StateTab(
                     val actions = buildList {
                         add(RowAction(if (a.starred) "Unstar" else "Star") { app.appScope.launch { repo.setStarred(a.id, !a.starred) } })
                         if (state == STATE_SAVED) add(RowAction("Archive") { app.appScope.launch { repo.setState(a.id, STATE_ARCHIVED) } })
+                        if (state == STATE_SAVED) add(RowAction("Archive, don't export") { app.appScope.launch { repo.archiveWithoutExport(a.id) } })
                         if (state == STATE_ARCHIVED) add(RowAction("Move to Library") { app.appScope.launch { repo.setState(a.id, STATE_SAVED) } })
                         add(RowAction(if (a.isRead) "Mark unread" else "Mark read") { app.appScope.launch { repo.markRead(a.id, !a.isRead) } })
                         if (!isLocalUrl(a.url)) add(RowAction("Open in browser") { openUrl(ctx, a.url) })
@@ -352,7 +357,11 @@ private fun StateTab(
                     }
                     ArticleRow(
                         a = a,
-                        source = listOfNotNull(a.siteName ?: Urls.host(a.url), if (a.exportedAt != null) "exported" else null).joinToString(" · "),
+                        source = listOfNotNull(a.siteName ?: Urls.host(a.url), when {
+                            a.exportedAt != null -> "exported"
+                            a.skipExport -> "not exported"
+                            else -> null
+                        }).joinToString(" · "),
                         onOpen = { openArticle(a.id) },
                         actions = actions,
                         trailing = { StarButton(a.starred) { app.appScope.launch { repo.setStarred(a.id, !a.starred) } } },
